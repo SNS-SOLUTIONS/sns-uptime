@@ -34,7 +34,7 @@ class Feishu extends NotificationProvider {
                         header: {
                             title: {
                                 tag: "plain_text",
-                                content: "UptimeKuma Alert: [Down] " + monitorJSON["name"],
+                                content: "UptimeKuma Alert: [Down] " + this.monitorFullName(monitorJSON),
                             },
                             template: "red",
                         },
@@ -64,7 +64,7 @@ class Feishu extends NotificationProvider {
                         header: {
                             title: {
                                 tag: "plain_text",
-                                content: "UptimeKuma Alert: [UP] " + monitorJSON["name"],
+                                content: "UptimeKuma Alert: [UP] " + this.monitorFullName(monitorJSON),
                             },
                             template: "green",
                         },

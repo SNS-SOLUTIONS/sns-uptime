@@ -17,9 +17,9 @@ class PushDeer extends NotificationProvider {
 
         let title;
         if (valid && heartbeatJSON.status === UP) {
-            title = "## Uptime Kuma: " + monitorJSON.name + " up";
+            title = "## Uptime Kuma: " + this.monitorFullName(monitorJSON) + " up";
         } else if (valid && heartbeatJSON.status === DOWN) {
-            title = "## Uptime Kuma: " + monitorJSON.name + " down";
+            title = "## Uptime Kuma: " + this.monitorFullName(monitorJSON) + " down";
         } else {
             title = "## Uptime Kuma Message";
         }

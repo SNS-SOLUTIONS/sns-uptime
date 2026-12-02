@@ -33,10 +33,10 @@ class ServerChan extends NotificationProvider {
     checkStatus(heartbeatJSON, monitorJSON) {
         let title = "UptimeKuma Message";
         if (heartbeatJSON != null && heartbeatJSON["status"] === UP) {
-            title = "UptimeKuma Monitor Up " + monitorJSON["name"];
+            title = "UptimeKuma Monitor Up " + this.monitorFullName(monitorJSON);
         }
         if (heartbeatJSON != null && heartbeatJSON["status"] === DOWN) {
-            title = "UptimeKuma Monitor Down " + monitorJSON["name"];
+            title = "UptimeKuma Monitor Down " + this.monitorFullName(monitorJSON);
         }
         return title;
     }

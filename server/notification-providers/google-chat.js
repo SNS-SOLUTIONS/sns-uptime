@@ -22,8 +22,8 @@ class GoogleChat extends NotificationProvider {
             if (monitorJSON && heartbeatJSON) {
                 chatHeader["title"] =
                     heartbeatJSON["status"] === UP
-                        ? `✅ ${monitorJSON["name"]} is back online`
-                        : `🔴 ${monitorJSON["name"]} went down`;
+                        ? `✅ ${this.monitorFullName(monitorJSON)} is back online`
+                        : `🔴 ${this.monitorFullName(monitorJSON)} went down`;
             }
 
             // always show msg

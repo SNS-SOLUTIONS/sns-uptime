@@ -6,7 +6,7 @@ import Favico from "favico.js";
 import dayjs from "dayjs";
 import mitt from "mitt";
 
-import { DOWN, MAINTENANCE, PENDING, UP } from "../util.ts";
+import { DOWN, MAINTENANCE, PENDING, UP, getMonitorFullName as formatMonitorFullName } from "../util.ts";
 import { getDevContainerServerHostname, isDevContainer, getToastSuccessTimeout, getToastErrorTimeout } from "../util-frontend.js";
 const toast = useToast();
 
@@ -255,9 +255,8 @@ export default {
                     // A folder only group is not a probe, it must not pop a toast
                     // of its own: the monitor that actually failed already did.
                     if (monitor !== undefined && !monitor.folderOnly) {
-                        // Same wording as the notifications: the agency first, if any
-                        const agency = this.getMonitorAgency(monitor.id);
-                        const title = agency ? `[${agency.name}] [${monitor.name}]` : `[${monitor.name}]`;
+                        // Named like in the notifications: agency, client, folders, name and tags
+                        const title = `[${this.getMonitorFullName(monitor.id)}]`;
 
                         if (data.status === 0) {
                             toast.error(`${title} [DOWN] ${data.msg}`, {
@@ -613,6 +612,24 @@ export default {
             const root = this.getMonitorAncestors(monitorID)[0];
 
             return root?.agency ? root : null;
+        },
+
+        /**
+         * Full name of a monitor, the same as in its notifications: where it is
+         * filed, its own name, then its tags ("MARSEILLE - CLIENT 1 - Siège (FTTH)")
+         * @param {number} monitorID ID of the monitor
+         * @returns {string} Its full name, "" if the monitor is unknown
+         */
+        getMonitorFullName(monitorID) {
+            const monitor = this.monitorList[monitorID];
+
+            if (monitor === undefined) {
+                return "";
+            }
+
+            const path = [ ...this.getMonitorAncestors(monitorID).map(ancestor => ancestor.name), monitor.name ];
+
+            return formatMonitorFullName(path, monitor.tags);
         },
 
         /**

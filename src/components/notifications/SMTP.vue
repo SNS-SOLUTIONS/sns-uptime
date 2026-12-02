@@ -72,6 +72,7 @@
                 <a href="https://liquidjs.com/" target="_blank">{{ $t("documentation") }}</a>
             </i18n-t>
             <code v-pre>{{name}}</code>: {{ $t("emailTemplateServiceName") }}<br />
+            <code v-pre>{{fullName}}</code>: {{ $t("emailTemplateFullName") }}<br />
             <code v-pre>{{msg}}</code>: {{ $t("emailTemplateMsg") }}<br />
             <code v-pre>{{status}}</code>: {{ $t("emailTemplateStatus") }}<br />
             <code v-pre>{{heartbeatJSON}}</code>: {{ $t("emailTemplateHeartbeatJSON") }}<b>{{ $t("emailTemplateLimitedToUpDownNotification") }}</b><br />

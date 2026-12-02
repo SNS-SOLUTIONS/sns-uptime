@@ -66,10 +66,12 @@
                     </thead>
                     <tbody>
                         <tr v-for="(beat, index) in displayedRecords" :key="index" :class="{ 'shadow-box': $root.windowWidth <= 550}">
+                            <!-- Named like in the notifications: agency - client - ... - monitor, then its tags -->
                             <td class="name-column">
+                                <span v-for="ancestor in $root.getMonitorAncestors(beat.monitorID)" :key="ancestor.id" class="text-secondary">{{ ancestor.name }} - </span>
                                 <router-link :to="`/dashboard/${beat.monitorID}`">{{ $root.monitorList[beat.monitorID]?.name }}</router-link>
-                                <span v-if="agencyName(beat.monitorID)" class="agency-name">
-                                    <font-awesome-icon icon="building" /> {{ agencyName(beat.monitorID) }}
+                                <span v-if="$root.monitorList[beat.monitorID]?.tags.length > 0" class="monitor-tags">
+                                    <Tag v-for="tag in $root.monitorList[beat.monitorID].tags" :key="tag.id" :item="tag" :size="'sm'" />
                                 </span>
                             </td>
                             <td><Status :status="beat.status" /></td>
@@ -102,12 +104,14 @@
 <script>
 import Status from "../components/Status.vue";
 import Datetime from "../components/Datetime.vue";
+import Tag from "../components/Tag.vue";
 import Pagination from "v-pagination-3";
 
 export default {
     components: {
         Datetime,
         Status,
+        Tag,
         Pagination,
     },
     props: {
@@ -159,16 +163,6 @@ export default {
     },
 
     methods: {
-        /**
-         * Name of the agency a monitor is filed under, so an event says which
-         * site it comes from
-         * @param {number} monitorID ID of the monitor
-         * @returns {?string} Name of the agency, or null if the monitor is not under one
-         */
-        agencyName(monitorID) {
-            return this.$root.getMonitorAgency(monitorID)?.name ?? null;
-        },
-
         /**
          * Updates the displayed records when a new important heartbeat arrives.
          * @param {object} heartbeat - The heartbeat object received.
@@ -264,11 +258,9 @@ table {
     }
 }
 
-.agency-name {
-    margin-left: 0.5em;
-    color: $secondary-text;
-    font-size: 0.9em;
-    white-space: nowrap;
+// The tags keep as far from the name as from each other
+.monitor-tags {
+    margin-left: 0.25rem;
 }
 
 @media screen and (max-width: 1280px) {

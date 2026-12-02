@@ -26,7 +26,7 @@ class GrafanaOncall extends NotificationProvider {
                 return okMsg;
             } else if (heartbeatJSON["status"] === DOWN) {
                 let grafanadowndata = {
-                    title: monitorJSON["name"] + " is down",
+                    title: this.monitorFullName(monitorJSON) + " is down",
                     message: heartbeatJSON["msg"],
                     state: "alerting",
                 };
@@ -34,7 +34,7 @@ class GrafanaOncall extends NotificationProvider {
                 return okMsg;
             } else if (heartbeatJSON["status"] === UP) {
                 let grafanaupdata = {
-                    title: monitorJSON["name"] + " is up",
+                    title: this.monitorFullName(monitorJSON) + " is up",
                     message: heartbeatJSON["msg"],
                     state: "ok",
                 };

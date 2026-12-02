@@ -27,10 +27,10 @@ class Squadcast extends NotificationProvider {
                 data.event_id = heartbeatJSON["monitorID"];
 
                 if (heartbeatJSON["status"] === DOWN) {
-                    data.message = `${monitorJSON["name"]} is DOWN`;
+                    data.message = `${this.monitorFullName(monitorJSON)} is DOWN`;
                     data.status = "trigger";
                 } else {
-                    data.message = `${monitorJSON["name"]} is UP`;
+                    data.message = `${this.monitorFullName(monitorJSON)} is UP`;
                     data.status = "resolve";
                 }
 

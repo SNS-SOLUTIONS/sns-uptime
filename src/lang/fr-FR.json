@@ -913,6 +913,7 @@
     "emailCustomBody": "Corps personnalisé",
     "leave blank for default body": "laisser vide pour le corps par défaut",
     "emailTemplateServiceName": "Nom du service",
+    "emailTemplateFullName": "Nom complet de la sonde : agence, client, dossiers, nom et étiquettes, par exemple MARSEILLE - CLIENT 1 - Siège (FTTH)",
     "emailTemplateHostnameOrURL": "Nom d'hôte ou URL",
     "emailTemplateStatus": "Statut",
     "emailTemplateMonitorJSON": "objet décrivant la sonde",

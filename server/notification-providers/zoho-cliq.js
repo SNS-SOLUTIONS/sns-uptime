@@ -84,7 +84,7 @@ class ZohoCliq extends NotificationProvider {
 
             const payload = this._notificationPayloadFactory({
                 monitorMessage: heartbeatJSON.msg,
-                monitorName: monitorJSON.name,
+                monitorName: this.monitorFullName(monitorJSON),
                 monitorUrl: this.extractAdress(monitorJSON),
                 status: heartbeatJSON.status
             });

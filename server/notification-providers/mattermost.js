@@ -78,12 +78,12 @@ class Mattermost extends NotificationProvider {
                     {
                         fallback:
                             "Your " +
-                            monitorJSON.pathName +
+                            this.monitorFullName(monitorJSON) +
                             " service went " +
                             statusText,
                         color: color,
                         title:
-                            monitorJSON.pathName +
+                            this.monitorFullName(monitorJSON) +
                             " service went " +
                             statusText,
                         title_link: monitorJSON.url,

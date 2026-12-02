@@ -20,6 +20,19 @@ class NotificationProvider {
     }
 
     /**
+     * Name of the monitor, the way a notification shows it to people: its full
+     * name, where it is filed then its tags ("MARSEILLE - CLIENT 1 - Siège (FTTH)",
+     * see Monitor.toNotificationJSON()), or its bare name if the details do not
+     * carry one. Wherever the name identifies the monitor in another system (an
+     * alias, a resource), the bare name stays, so that its alerts keep matching.
+     * @param {?object} monitorJSON Monitor details (For Up/Down only)
+     * @returns {string} Name to show
+     */
+    monitorFullName(monitorJSON) {
+        return monitorJSON?.fullName || monitorJSON?.name;
+    }
+
+    /**
      * Extracts the address from a monitor JSON object based on its type.
      * @param {?object} monitorJSON Monitor details (For Up/Down only)
      * @returns {string} The extracted address based on the monitor type.

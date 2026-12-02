@@ -22,7 +22,7 @@ class PagerTree extends NotificationProvider {
             }
 
             if (heartbeatJSON.status === DOWN) {
-                const title = `Uptime Kuma Monitor "${monitorJSON.name}" is DOWN`;
+                const title = `Uptime Kuma Monitor "${this.monitorFullName(monitorJSON)}" is DOWN`;
                 return this.postNotification(notification, title, monitorJSON, heartbeatJSON);
             }
         } catch (error) {

@@ -543,6 +543,27 @@ export function getMaintenanceRelativeURL(id: string) {
 }
 
 /**
+ * Full name of a monitor, the way notifications and toasts name it: where it
+ * is filed (agency, client, folders), its own name, then its tags.
+ * "MARSEILLE - CLIENT 1 - Siège (FTTH)"
+ * @param path Names of the groups holding the monitor, from the topmost one,
+ * followed by its own name
+ * @param tags Tags of the monitor, written "name" or "name: value" like in the
+ * interface
+ * @returns Full name of the monitor
+ */
+export function getMonitorFullName(path: string[], tags: { name: string, value?: string | null }[] = []): string {
+    const fullName = path.join(" - ");
+    const tagTexts = tags.map(tag => tag.value ? `${tag.name}: ${tag.value}` : tag.name);
+
+    if (tagTexts.length === 0) {
+        return fullName;
+    }
+
+    return `${fullName} (${tagTexts.join(", ")})`;
+}
+
+/**
  * Parse to Time Object that used in VueDatePicker
  * @param {string} time E.g. 12:00
  * @returns object

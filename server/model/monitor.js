@@ -1,7 +1,7 @@
 const dayjs = require("dayjs");
 const axios = require("axios");
 const { log, UP, DOWN, PENDING, MAINTENANCE, flipStatus, MAX_INTERVAL_SECOND, MIN_INTERVAL_SECOND,
-    SQL_DATETIME_FORMAT, evaluateJsonQuery
+    SQL_DATETIME_FORMAT, evaluateJsonQuery, getMonitorFullName
 } = require("../../src/util");
 const { tcping, ping, checkCertificate, checkStatusCode, getTotalClientInRoom, setting, mssqlQuery, postgresQuery, mysqlQuery, setSetting, httpNtlm, radius, grpcQuery,
     redisPingAsync, kafkaProducerAsync, getOidcTokenClientCredentials, rootCertificatesFingerprints, axiosAbortSignal
@@ -310,6 +310,20 @@ class Monitor extends BeanModel {
 
         data.includeSensitiveData = includeSensitiveData;
         return data;
+    }
+
+    /**
+     * The monitor as notification providers receive it: toJSON() without the
+     * sensitive data, plus its full name (see getMonitorFullName()). That is
+     * how every notification names the monitor, so that an alert tells
+     * straight away which agency, client and site are affected.
+     * @returns {Promise<object>} Monitor details, fullName included
+     */
+    async toNotificationJSON() {
+        const monitorJSON = await this.toJSON(false);
+        monitorJSON.fullName = getMonitorFullName(monitorJSON.path, monitorJSON.tags);
+
+        return monitorJSON;
     }
 
     /**
@@ -1519,6 +1533,10 @@ class Monitor extends BeanModel {
         if (!isFirstBeat || bean.status === DOWN) {
             const notificationList = await Monitor.getNotificationList(monitor);
 
+            if (notificationList.length === 0) {
+                return;
+            }
+
             let text;
             if (bean.status === UP) {
                 text = "✅ Up";
@@ -1526,7 +1544,10 @@ class Monitor extends BeanModel {
                 text = "🔴 Down";
             }
 
-            let msg = `${await monitor.getNotificationTitle()} [${text}] ${bean.msg}`;
+            // Read once for all the notifications: the providers never change it
+            const monitorJSON = await monitor.toNotificationJSON();
+
+            let msg = `[${monitorJSON.fullName}] [${text}] ${bean.msg}`;
 
             for (let notification of notificationList) {
                 try {
@@ -1542,7 +1563,7 @@ class Monitor extends BeanModel {
                     heartbeatJSON["timezoneOffset"] = UptimeKumaServer.getInstance().getTimezoneOffset();
                     heartbeatJSON["localDateTime"] = dayjs.utc(heartbeatJSON["time"]).tz(heartbeatJSON["timezone"]).format(SQL_DATETIME_FORMAT);
 
-                    await Notification.send(JSON.parse(notification.config), msg, await monitor.toJSON(false), heartbeatJSON);
+                    await Notification.send(JSON.parse(notification.config), msg, monitorJSON, heartbeatJSON);
                 } catch (e) {
                     log.error("monitor", "Cannot send notification to " + notification.name);
                     log.error("monitor", e);
@@ -1633,10 +1654,12 @@ class Monitor extends BeanModel {
         let sent = false;
         log.debug("monitor", "Send certificate notification");
 
+        const { fullName } = await this.toNotificationJSON();
+
         for (let notification of notificationList) {
             try {
                 log.debug("monitor", "Sending to " + notification.name);
-                await Notification.send(JSON.parse(notification.config), `${await this.getNotificationTitle()}[${this.url}] ${certType} certificate ${certCN} will be expired in ${daysRemaining} days`);
+                await Notification.send(JSON.parse(notification.config), `[${fullName}][${this.url}] ${certType} certificate ${certCN} will be expired in ${daysRemaining} days`);
                 sent = true;
             } catch (e) {
                 log.error("monitor", "Cannot send cert notification to " + notification.name);
@@ -1756,43 +1779,6 @@ class Monitor extends BeanModel {
         }
 
         return path;
-    }
-
-    /**
-     * Gets the agency the monitor is filed under. An agency always sits at the
-     * root, so it can only be the topmost ancestor.
-     * @returns {Promise<LooseObject<any>|null>} The agency, or null if the monitor is not under one
-     */
-    async getAgency() {
-        let root = null;
-        let parent = await Monitor.getParent(this.id);
-
-        while (parent !== null) {
-            root = parent;
-            parent = await Monitor.getParent(parent.id);
-        }
-
-        if (root !== null && root.type === "group" && Boolean(root.agency)) {
-            return root;
-        }
-
-        return null;
-    }
-
-    /**
-     * How the monitor introduces itself in a notification: its name, preceded
-     * by its agency when it has one, so an alert tells straight away which
-     * site is affected.
-     * @returns {Promise<string>} "[MARSEILLE] [Web server]", or "[Web server]" outside any agency
-     */
-    async getNotificationTitle() {
-        const agency = await this.getAgency();
-
-        if (agency !== null) {
-            return `[${agency.name}] [${this.name}]`;
-        }
-
-        return `[${this.name}]`;
     }
 
     /**

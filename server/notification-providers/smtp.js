@@ -84,15 +84,17 @@ class SMTP extends NotificationProvider {
      * @param {string} msg  the message that will be included in the context
      * @param {?object} monitorJSON Monitor details (For Up/Down/Cert-Expiry only)
      * @param {?object} heartbeatJSON Heartbeat details (For Up/Down only)
-     * @returns {{STATUS: string, status: string, HOSTNAME_OR_URL: string, hostnameOrUrl: string, NAME: string, name: string, monitorJSON: ?object, heartbeatJSON: ?object, msg: string}} the context
+     * @returns {{STATUS: string, status: string, HOSTNAME_OR_URL: string, hostnameOrUrl: string, NAME: string, name: string, fullName: string, monitorJSON: ?object, heartbeatJSON: ?object, msg: string}} the context
      */
     generateContext(msg, monitorJSON, heartbeatJSON) {
         // Let's start with dummy values to simplify code
         let monitorName = "Monitor Name not available";
+        let monitorFullName = monitorName;
         let monitorHostnameOrURL = "testing.hostname";
 
         if (monitorJSON !== null) {
             monitorName = monitorJSON["name"];
+            monitorFullName = this.monitorFullName(monitorJSON);
             monitorHostnameOrURL = this.extractAdress(monitorJSON);
         }
 
@@ -109,6 +111,8 @@ class SMTP extends NotificationProvider {
             // variables which are officially supported
             "status": serviceStatus,
             "name": monitorName,
+            // Agency, client, folders, name and tags: "MARSEILLE - CLIENT 1 - Siège (FTTH)"
+            "fullName": monitorFullName,
             "hostnameOrURL": monitorHostnameOrURL,
             monitorJSON,
             heartbeatJSON,

@@ -205,9 +205,10 @@ class Acknowledgement {
             smtpBCC: "",
         };
 
-        const msg = `${await monitor.getNotificationTitle()} [✅ Up] ${heartbeat.msg}`;
+        // Same details and wording as a regular notification, so the mail templates work
+        const monitorJSON = await monitor.toNotificationJSON();
+        const msg = `[${monitorJSON.fullName}] [✅ Up] ${heartbeat.msg}`;
 
-        // Same enrichment as a regular notification, so the mail templates work
         const heartbeatJSON = heartbeat.toJSON();
         const server = UptimeKumaServer.getInstance();
         heartbeatJSON["timezone"] = await server.getTimezone();
@@ -215,7 +216,7 @@ class Acknowledgement {
         heartbeatJSON["localDateTime"] = dayjs.utc(heartbeatJSON["time"]).tz(heartbeatJSON["timezone"]).format(SQL_DATETIME_FORMAT);
 
         try {
-            await Notification.send(config, msg, await monitor.toJSON(false), heartbeatJSON);
+            await Notification.send(config, msg, monitorJSON, heartbeatJSON);
             log.info("acknowledgement", `Told ${bean.email} that monitor #${monitor.id} is back up`);
         } catch (e) {
             log.error("acknowledgement", `Cannot reach ${bean.email}: ${e.message}`);

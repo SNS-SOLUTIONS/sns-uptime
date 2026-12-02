@@ -146,15 +146,8 @@ dans une agence : celle de la sonde en cours d'édition est présélectionnée.
 
 ### L'agence accompagne ses sondes
 
-Une sonde rangée dans une agence l'annonce partout où elle est citée :
-
-- dans les **notifications** : `[MARSEILLE] [SRV-01] [🔴 Down] Connection refused`. C'est
-  aussi le cas du retour à la normale, de l'alerte d'expiration de certificat et du mail
-  envoyé à la personne qui avait acquitté l'incident. Les sondes hors agence gardent le
-  format habituel ;
-- dans les **bulles d'alerte** de l'interface ;
-- dans la liste des **évènements importants** du tableau de bord ;
-- en haut de sa **page de détail**, sous forme de chemin cliquable : « MARSEILLE / Clients ».
+Une sonde rangée dans une agence l'annonce partout où elle est citée, avec son client et ses
+étiquettes : voir [Nom complet des sondes](#nom-complet-des-sondes).
 
 ### Recherche
 
@@ -168,6 +161,57 @@ de la liste : elle revient telle quelle une fois la recherche effacée.
 
 Rien à faire : la mise à jour ajoute la notion d'agence sans rien déplacer. Créez vos agences,
 puis rangez-y vos dossiers existants depuis leur écran d'édition.
+
+## Nom complet des sondes
+
+Une alerte doit dire d'un coup d'œil quelle agence, quel client et quel site sont touchés.
+Chaque sonde est donc citée par son **nom complet** : son agence, son client et les éventuels
+sous-dossiers qui la contiennent, son propre nom, puis ses étiquettes entre parenthèses.
+
+```
+MARSEILLE              ← agence
+└── CLIENT 1           ← client
+    ├── Siège          ← sonde, étiquette FTTH
+    └── Site A         ← sous-dossier
+        └── Pare-feu   ← sonde, étiquettes Lien: 4G et Prioritaire
+```
+
+donne `MARSEILLE - CLIENT 1 - Siège (FTTH)` et
+`MARSEILLE - CLIENT 1 - Site A - Pare-feu (Lien: 4G, Prioritaire)`.
+
+- Les niveaux absents sont simplement omis : une sonde rangée directement dans l'agence donne
+  `MARSEILLE - Routeur`, une sonde à la racine garde son nom seul. Sans étiquette, pas de
+  parenthèses.
+- Une étiquette avec une valeur s'écrit comme dans l'interface : `Lien: 4G`.
+- Le nom complet suit l'arborescence : un dossier renommé ou déplacé, une étiquette ajoutée,
+  et la notification suivante en tient compte, sans redémarrer la sonde.
+- Inutile donc de répéter l'agence ou le client dans le nom d'une sonde : nommez-la d'après
+  son site, et mettez le type de lien (FTTH, 4G…) en étiquette.
+
+### Où il apparaît
+
+- dans **toutes les notifications** :
+  `[MARSEILLE - CLIENT 1 - Siège (FTTH)] [🔴 Down] Connection refused`. C'est aussi le cas du
+  retour à la normale, de l'alerte d'expiration de certificat et du mail envoyé à la personne
+  qui avait acquitté l'incident. Les canaux qui composent leur propre message (Teams, Discord,
+  Google Chat, ntfy, Mattermost, Pushbullet, Opsgenie…) l'affichent eux aussi dans leur titre ;
+- dans les **bulles d'alerte** de l'interface ;
+- dans la liste des **évènements importants** du tableau de bord : l'agence et le client en
+  gris devant le nom de la sonde, ses étiquettes à la suite ;
+- sur la **page de détail** de la sonde : le chemin cliquable « MARSEILLE / CLIENT 1 »
+  au-dessus de son nom, ses étiquettes en dessous.
+
+### Modèles personnalisés
+
+- **Mail (SMTP)** : la variable `{{fullName}}` donne le nom complet, `{{name}}` reste le nom
+  seul de la sonde. Sans modèle, le sujet par défaut contient déjà le nom complet ; un modèle
+  qui utilise `{{name}}` est à passer à `{{fullName}}` pour en profiter.
+- **Webhook** : le JSON envoyé porte le nom complet dans `monitor.fullName`
+  (`{{ monitorJSON.fullName }}` dans un corps personnalisé), `monitor.name` reste le nom seul.
+
+Là où le nom sert d'identifiant dans un autre outil (alias d'une alerte Opsgenie, ressource
+Alerta), c'est toujours le nom seul qui est transmis, pour que l'alerte ouverte se referme bien
+au rétablissement.
 
 ## Dossiers
 

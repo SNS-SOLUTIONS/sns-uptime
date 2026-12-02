@@ -549,6 +549,7 @@
     "emailCustomBody": "Custom Body",
     "leave blank for default body": "leave blank for default body",
     "emailTemplateServiceName": "Service Name",
+    "emailTemplateFullName": "Full name of the monitor: agency, client, folders, name and tags, e.g. MARSEILLE - CLIENT 1 - Siège (FTTH)",
     "emailTemplateHostnameOrURL": "Hostname or URL",
     "emailTemplateStatus": "Status",
     "emailTemplateMonitorJSON": "object describing the monitor",

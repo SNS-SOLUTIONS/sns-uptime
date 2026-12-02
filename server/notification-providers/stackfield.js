@@ -18,7 +18,7 @@ class Stackfield extends NotificationProvider {
             let textMsg = "+Uptime Kuma Alert+";
 
             if (monitorJSON && monitorJSON.name) {
-                textMsg += `\n*${monitorJSON.name}*`;
+                textMsg += `\n*${this.monitorFullName(monitorJSON)}*`;
             }
 
             textMsg += `\n${msg}`;
