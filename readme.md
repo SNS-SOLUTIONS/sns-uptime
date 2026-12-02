@@ -191,27 +191,74 @@ donne `MARSEILLE - CLIENT 1 - Siège (FTTH)` et
 ### Où il apparaît
 
 - dans **toutes les notifications** :
-  `[MARSEILLE - CLIENT 1 - Siège (FTTH)] [🔴 Down] Connection refused`. C'est aussi le cas du
-  retour à la normale, de l'alerte d'expiration de certificat et du mail envoyé à la personne
-  qui avait acquitté l'incident. Les canaux qui composent leur propre message (Teams, Discord,
-  Google Chat, ntfy, Mattermost, Pushbullet, Opsgenie…) l'affichent eux aussi dans leur titre ;
+  `[MARSEILLE - CLIENT 1 - Siège (FTTH)] [🔴 Down] Connection refused` pour les canaux qui
+  reçoivent un simple message (Telegram, Signal, Gotify…), pour la panne comme pour le retour à
+  la normale et l'alerte d'expiration de certificat. Les canaux qui composent leur propre
+  message (Teams, Discord, Google Chat, ntfy, Mattermost, Pushbullet, Opsgenie…) l'affichent
+  dans leur titre, et les mails ont leur propre mise en forme (voir
+  [Mails d'alerte](#mails-dalerte)) ;
 - dans les **bulles d'alerte** de l'interface ;
 - dans la liste des **évènements importants** du tableau de bord : l'agence et le client en
   gris devant le nom de la sonde, ses étiquettes à la suite ;
 - sur la **page de détail** de la sonde : le chemin cliquable « MARSEILLE / CLIENT 1 »
   au-dessus de son nom, ses étiquettes en dessous.
 
-### Modèles personnalisés
+### Mail et webhook
 
-- **Mail (SMTP)** : la variable `{{fullName}}` donne le nom complet, `{{name}}` reste le nom
-  seul de la sonde. Sans modèle, le sujet par défaut contient déjà le nom complet ; un modèle
-  qui utilise `{{name}}` est à passer à `{{fullName}}` pour en profiter.
+- **Mail (SMTP)** : voir [Mails d'alerte](#mails-dalerte).
 - **Webhook** : le JSON envoyé porte le nom complet dans `monitor.fullName`
-  (`{{ monitorJSON.fullName }}` dans un corps personnalisé), `monitor.name` reste le nom seul.
+  (`{{ monitorJSON.fullName }}` dans un corps personnalisé), chaque partie dans
+  `monitor.placement` (`agency`, `client`, `site`, et `monitor` quand le site est un dossier),
+  le début de la panne dans `heartbeat.downSince` (UTC, comme `heartbeat.time`) et, au
+  rétablissement, la personne qui l'avait prise en charge dans `heartbeat.acknowledgement`.
+  `monitor.name` reste le nom seul.
 
 Là où le nom sert d'identifiant dans un autre outil (alias d'une alerte Opsgenie, ressource
 Alerta), c'est toujours le nom seul qui est transmis, pour que l'alerte ouverte se referme bien
 au rétablissement.
+
+## Mails d'alerte
+
+Les notifications SMTP envoient un mail mis en forme, en HTML avec une version texte pour les
+messageries qui n'affichent pas le HTML :
+
+- le **sujet** donne l'état et le nom complet :
+  `🔴 Hors ligne : MARSEILLE - CLIENT 1 - Siège (FTTH)`, `🔴 Toujours hors ligne : …` pour les
+  rappels, `✅ Rétabli : …` au retour à la normale ;
+- un **bandeau** rouge ou vert reprend l'état, le nom de la sonde, son agence et son client ;
+- puis une ligne par information : **Agence**, **Client**, **Site** (et **Sonde** quand le site
+  est un dossier), **Étiquettes**, **Adresse**, et les heures : « Hors ligne depuis », la durée
+  pour un rappel, et au rétablissement le début, la fin et la durée de la panne, la personne qui
+  l'avait prise en charge et le temps de réponse ;
+- le **message de la sonde** (l'erreur, ou la réponse au rétablissement), sans les lignes vides ;
+- un bouton **Voir la sonde dans SNS Uptime**, si l'**URL principale** est renseignée dans
+  Réglages → Général.
+
+Le mail envoyé à la personne qui avait acquitté l'incident est le même, avec une phrase qui lui
+dit pourquoi elle le reçoit. Le bouton **Tester** d'une notification SMTP envoie un exemple
+d'alerte, sur une sonde fictive, pour vérifier le rendu sans rien casser.
+
+Les heures sont celles du fuseau du serveur, rappelé en bas du mail. Les alertes d'expiration de
+certificat gardent leur message habituel.
+
+### Garder son propre modèle
+
+Un sujet ou un corps personnalisé, dans l'écran de la notification, remplace le mail mis en
+forme ; un corps personnalisé part en texte brut, tel qu'il est écrit. **Videz ces deux champs
+pour recevoir le mail mis en forme.** Pour garder un modèle à soi, ces variables s'ajoutent à
+celles d'Uptime Kuma (`{{status}}`, `{{hostnameOrURL}}`, `{{msg}}`…) :
+
+| Variable | Exemple |
+| --- | --- |
+| `{{fullName}}` | `MARSEILLE - CLIENT 1 - Siège (FTTH)` |
+| `{{agency}}` | `MARSEILLE` |
+| `{{client}}` | `CLIENT 1` |
+| `{{site}}` | `Siège` |
+| `{{tags}}` | `FTTH` (plusieurs : `FTTH, Lien: 4G`) |
+| `{{name}}` | `Siège`, le nom seul de la sonde |
+
+Une partie absente donne une variable vide. Le bouton **Tester** les remplit avec `AGENCE`,
+`CLIENT`, `SITE` et `ÉTIQUETTE`, pour voir laquelle va où.
 
 ## Dossiers
 

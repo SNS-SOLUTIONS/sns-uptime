@@ -564,6 +564,49 @@ export function getMonitorFullName(path: string[], tags: { name: string, value?:
 }
 
 /**
+ * Where a monitor is filed, in the words of the teams: its agency, its client
+ * (the first folder under the agency, or at the root outside any agency, as in
+ * the Prometheus labels), its site (the level under the client: a folder, or
+ * the monitor itself when it sits right in the client), and the monitor when
+ * it is not the site itself.
+ * MARSEILLE / CLIENT 1 / Siège: agency MARSEILLE, client CLIENT 1, site Siège
+ * MARSEILLE / CLIENT 1 / Siège / Box: the same, and monitor "Box"
+ * MARSEILLE / Routeur: agency MARSEILLE, monitor "Routeur"
+ * @param ancestors Groups holding the monitor, from the topmost one down to
+ * its direct parent
+ * @param name Name of the monitor
+ * @returns Each part, "" when there is none
+ */
+export function getMonitorPlacement(ancestors: { name: string, type?: string, agency?: boolean | number }[], name: string) {
+    // Nothing above the closest agency counts, an agency sits at the root anyway
+    let agencyIndex = -1;
+    for (let i = ancestors.length - 1; i >= 0 && agencyIndex === -1; i--) {
+        if (ancestors[i].type === "group" && Boolean(ancestors[i].agency)) {
+            agencyIndex = i;
+        }
+    }
+
+    const agency = agencyIndex === -1 ? "" : ancestors[agencyIndex].name;
+    const levels = [ ...ancestors.slice(agencyIndex + 1).map(ancestor => ancestor.name), name ];
+
+    if (levels.length === 1) {
+        return {
+            agency,
+            client: "",
+            site: "",
+            monitor: name,
+        };
+    }
+
+    return {
+        agency,
+        client: levels[0],
+        site: levels[1],
+        monitor: levels.slice(2).join(" / "),
+    };
+}
+
+/**
  * Parse to Time Object that used in VueDatePicker
  * @param {string} time E.g. 12:00
  * @returns object

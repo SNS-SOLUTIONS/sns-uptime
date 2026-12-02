@@ -1,7 +1,6 @@
 const { R } = require("redbean-node");
 const dayjs = require("dayjs");
-const { log, DOWN, PENDING, SQL_DATETIME_FORMAT } = require("../src/util");
-const { UptimeKumaServer } = require("./uptime-kuma-server");
+const { log, DOWN, PENDING } = require("../src/util");
 const { setting } = require("./util-server");
 const { Notification } = require("./notification");
 
@@ -197,23 +196,20 @@ class Acknowledgement {
             return;
         }
 
-        // Same server and sender, but addressed to the person who took the incident
+        // Same server and sender, but addressed to the person who took the incident,
+        // and the mail tells them why they receive it
         config = {
             ...config,
             smtpTo: bean.email,
             smtpCC: "",
             smtpBCC: "",
+            smtpToAcknowledger: true,
         };
 
         // Same details and wording as a regular notification, so the mail templates work
         const monitorJSON = await monitor.toNotificationJSON();
+        const heartbeatJSON = await monitor.toNotificationHeartbeatJSON(heartbeat, bean);
         const msg = `[${monitorJSON.fullName}] [✅ Up] ${heartbeat.msg}`;
-
-        const heartbeatJSON = heartbeat.toJSON();
-        const server = UptimeKumaServer.getInstance();
-        heartbeatJSON["timezone"] = await server.getTimezone();
-        heartbeatJSON["timezoneOffset"] = server.getTimezoneOffset();
-        heartbeatJSON["localDateTime"] = dayjs.utc(heartbeatJSON["time"]).tz(heartbeatJSON["timezone"]).format(SQL_DATETIME_FORMAT);
 
         try {
             await Notification.send(config, msg, monitorJSON, heartbeatJSON);

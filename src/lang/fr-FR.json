@@ -914,6 +914,8 @@
     "leave blank for default body": "laisser vide pour le corps par défaut",
     "emailTemplateServiceName": "Nom du service",
     "emailTemplateFullName": "Nom complet de la sonde : agence, client, dossiers, nom et étiquettes, par exemple MARSEILLE - CLIENT 1 - Siège (FTTH)",
+    "emailTemplatePlacement": "chaque partie du nom complet séparément, vide quand elle n'existe pas",
+    "smtpDefaultMail": "Sans modèle, le mail est mis en forme pour vous : statut, agence, client, site, étiquettes, adresse, début et durée de la panne, message de la sonde et lien vers la sonde. Ne remplissez les champs ci-dessous que pour le remplacer.",
     "emailTemplateHostnameOrURL": "Nom d'hôte ou URL",
     "emailTemplateStatus": "Statut",
     "emailTemplateMonitorJSON": "objet décrivant la sonde",

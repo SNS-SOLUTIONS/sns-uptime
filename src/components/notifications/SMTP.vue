@@ -68,11 +68,13 @@
         </div>
 
         <p class="form-text">
+            <span class="form-text d-block mb-3">{{ $t("smtpDefaultMail") }}</span>
             <i18n-t tag="div" keypath="smtpLiquidIntroduction" class="form-text mb-3">
                 <a href="https://liquidjs.com/" target="_blank">{{ $t("documentation") }}</a>
             </i18n-t>
             <code v-pre>{{name}}</code>: {{ $t("emailTemplateServiceName") }}<br />
             <code v-pre>{{fullName}}</code>: {{ $t("emailTemplateFullName") }}<br />
+            <code v-pre>{{agency}}</code>, <code v-pre>{{client}}</code>, <code v-pre>{{site}}</code>, <code v-pre>{{tags}}</code>: {{ $t("emailTemplatePlacement") }}<br />
             <code v-pre>{{msg}}</code>: {{ $t("emailTemplateMsg") }}<br />
             <code v-pre>{{status}}</code>: {{ $t("emailTemplateStatus") }}<br />
             <code v-pre>{{heartbeatJSON}}</code>: {{ $t("emailTemplateHeartbeatJSON") }}<b>{{ $t("emailTemplateLimitedToUpDownNotification") }}</b><br />

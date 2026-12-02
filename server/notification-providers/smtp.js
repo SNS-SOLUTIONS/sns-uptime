@@ -1,7 +1,9 @@
 const nodemailer = require("nodemailer");
 const NotificationProvider = require("./notification-provider");
-const { DOWN } = require("../../src/util");
+const { DOWN, getMonitorRelativeURL } = require("../../src/util");
+const { setting } = require("../util-server");
 const { Liquid } = require("liquidjs");
+const { buildMonitorMail, buildTestMail } = require("./smtp-mail");
 
 class SMTP extends NotificationProvider {
     name = "smtp";
@@ -41,14 +43,36 @@ class SMTP extends NotificationProvider {
             };
         }
 
-        // default values in case the user does not want to template
-        let subject = msg;
-        let body = msg;
-        if (heartbeatJSON) {
-            body = `${msg}\nTime (${heartbeatJSON["timezone"]}): ${heartbeatJSON["localDateTime"]}`;
+        // The SNS Uptime mail, HTML with a plain text version, unless templates of
+        // the notification take over below
+        const isTest = msg.endsWith("Testing");
+        const baseURL = await setting("primaryBaseURL");
+        let mail;
+        if (monitorJSON && heartbeatJSON) {
+            mail = buildMonitorMail({
+                monitorJSON,
+                heartbeatJSON,
+                address: this.extractAdress(monitorJSON),
+                link: baseURL ? baseURL + getMonitorRelativeURL(monitorJSON.id) : null,
+                notificationName: notification.name ?? null,
+                toAcknowledger: Boolean(notification.smtpToAcknowledger),
+            });
+        } else if (isTest) {
+            mail = buildTestMail({
+                link: baseURL ? baseURL + "/dashboard" : null,
+                notificationName: notification.name ?? null,
+                timezone: process.env.TZ || null,
+            });
+        } else {
+            // Any other message (certificate expiry...) goes out as it is
+            mail = {
+                subject: msg,
+                text: msg,
+            };
         }
+
         // subject and body are templated
-        if ((monitorJSON && heartbeatJSON) || msg.endsWith("Testing")) {
+        if ((monitorJSON && heartbeatJSON) || isTest) {
             // cannot end with whitespace as this often raises spam scores
             const customSubject = notification.customSubject?.trim() || "";
             const customBody = notification.customBody?.trim() || "";
@@ -57,11 +81,13 @@ class SMTP extends NotificationProvider {
             const engine = new Liquid();
             if (customSubject !== "") {
                 const tpl = engine.parse(customSubject);
-                subject = await engine.render(tpl, context);
+                mail.subject = await engine.render(tpl, context);
             }
             if (customBody !== "") {
+                // A body of one's own replaces the whole mail, in plain text as written
                 const tpl = engine.parse(customBody);
-                body = await engine.render(tpl, context);
+                mail.text = await engine.render(tpl, context);
+                mail.html = undefined;
             }
         }
 
@@ -72,8 +98,9 @@ class SMTP extends NotificationProvider {
             cc: notification.smtpCC,
             bcc: notification.smtpBCC,
             to: notification.smtpTo,
-            subject: subject,
-            text: body,
+            subject: mail.subject,
+            text: mail.text,
+            html: mail.html,
         });
 
         return okMsg;
@@ -84,18 +111,27 @@ class SMTP extends NotificationProvider {
      * @param {string} msg  the message that will be included in the context
      * @param {?object} monitorJSON Monitor details (For Up/Down/Cert-Expiry only)
      * @param {?object} heartbeatJSON Heartbeat details (For Up/Down only)
-     * @returns {{STATUS: string, status: string, HOSTNAME_OR_URL: string, hostnameOrUrl: string, NAME: string, name: string, fullName: string, monitorJSON: ?object, heartbeatJSON: ?object, msg: string}} the context
+     * @returns {{STATUS: string, status: string, HOSTNAME_OR_URL: string, hostnameOrUrl: string, NAME: string, name: string, fullName: string, agency: string, client: string, site: string, tags: string, monitorJSON: ?object, heartbeatJSON: ?object, msg: string}} the context
      */
     generateContext(msg, monitorJSON, heartbeatJSON) {
-        // Let's start with dummy values to simplify code
+        // Let's start with dummy values to simplify code. Those of the parts say
+        // which is which when a template is tested.
         let monitorName = "Monitor Name not available";
-        let monitorFullName = monitorName;
+        let monitorFullName = "AGENCE - CLIENT - SITE (ÉTIQUETTE)";
         let monitorHostnameOrURL = "testing.hostname";
+        let placement = {
+            agency: "AGENCE",
+            client: "CLIENT",
+            site: "SITE",
+        };
+        let tags = "ÉTIQUETTE";
 
         if (monitorJSON !== null) {
             monitorName = monitorJSON["name"];
             monitorFullName = this.monitorFullName(monitorJSON);
             monitorHostnameOrURL = this.extractAdress(monitorJSON);
+            placement = monitorJSON.placement ?? {};
+            tags = (monitorJSON.tags ?? []).map(tag => tag.value ? `${tag.name}: ${tag.value}` : tag.name).join(", ");
         }
 
         let serviceStatus = "⚠️ Test";
@@ -113,6 +149,11 @@ class SMTP extends NotificationProvider {
             "name": monitorName,
             // Agency, client, folders, name and tags: "MARSEILLE - CLIENT 1 - Siège (FTTH)"
             "fullName": monitorFullName,
+            // Each part on its own, "" when there is none (see Monitor.toNotificationJSON())
+            "agency": placement.agency ?? "",
+            "client": placement.client ?? "",
+            "site": placement.site ?? "",
+            "tags": tags,
             "hostnameOrURL": monitorHostnameOrURL,
             monitorJSON,
             heartbeatJSON,

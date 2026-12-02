@@ -62,13 +62,31 @@ test("Mail templates get the full name next to the bare name", () => {
         url: "https://example.com",
         name: "Siège",
         fullName,
+        placement: {
+            agency: "MARSEILLE",
+            client: "CLIENT 1",
+            site: "Siège",
+            monitor: "",
+        },
+        tags: [
+            ftth,
+            {
+                name: "Lien",
+                value: "4G",
+            },
+        ],
     };
     const context = new SMTP().generateContext("msg", monitorJSON, { status: DOWN });
 
     assert.strictEqual(context.name, "Siège");
     assert.strictEqual(context.fullName, fullName);
+    assert.strictEqual(context.agency, "MARSEILLE");
+    assert.strictEqual(context.client, "CLIENT 1");
+    assert.strictEqual(context.site, "Siège");
+    assert.strictEqual(context.tags, "FTTH, Lien: 4G");
 
-    // Test notification: no monitor at all
+    // Test notification: no monitor at all, each part says which one it is
     const testContext = new SMTP().generateContext("Testing", null, null);
-    assert.strictEqual(testContext.fullName, testContext.name);
+    assert.strictEqual(testContext.fullName, "AGENCE - CLIENT - SITE (ÉTIQUETTE)");
+    assert.strictEqual(testContext.agency, "AGENCE");
 });

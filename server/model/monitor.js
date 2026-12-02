@@ -1,7 +1,7 @@
 const dayjs = require("dayjs");
 const axios = require("axios");
 const { log, UP, DOWN, PENDING, MAINTENANCE, flipStatus, MAX_INTERVAL_SECOND, MIN_INTERVAL_SECOND,
-    SQL_DATETIME_FORMAT, evaluateJsonQuery, getMonitorFullName
+    SQL_DATETIME_FORMAT, evaluateJsonQuery, getMonitorFullName, getMonitorPlacement
 } = require("../../src/util");
 const { tcping, ping, checkCertificate, checkStatusCode, getTotalClientInRoom, setting, mssqlQuery, postgresQuery, mysqlQuery, setSetting, httpNtlm, radius, grpcQuery,
     redisPingAsync, kafkaProducerAsync, getOidcTokenClientCredentials, rootCertificatesFingerprints, axiosAbortSignal
@@ -125,9 +125,9 @@ class Monitor extends BeanModel {
     static async preparePreloadData(monitorList) {
         const monitorIDs = new Set(monitorList.map(monitor => monitor.id));
 
-        // The whole tree: paths, children and inherited states are read from it
+        // The whole tree: paths, placements, children and inherited states are read from it
         const tree = new Map();
-        for (const row of await R.getAll("SELECT id, name, parent, active FROM monitor ORDER BY id")) {
+        for (const row of await R.getAll("SELECT id, name, parent, active, type, agency FROM monitor ORDER BY id")) {
             tree.set(row.id, {
                 ...row,
                 childrenIDs: [],
@@ -314,16 +314,62 @@ class Monitor extends BeanModel {
 
     /**
      * The monitor as notification providers receive it: toJSON() without the
-     * sensitive data, plus its full name (see getMonitorFullName()). That is
-     * how every notification names the monitor, so that an alert tells
-     * straight away which agency, client and site are affected.
-     * @returns {Promise<object>} Monitor details, fullName included
+     * sensitive data, plus its full name (see getMonitorFullName()), the way
+     * every notification names the monitor, and its placement (see
+     * getMonitorPlacement()), so that an alert tells straight away which agency,
+     * client and site are affected.
+     * @returns {Promise<object>} Monitor details, fullName and placement included
      */
     async toNotificationJSON() {
-        const monitorJSON = await this.toJSON(false);
+        const preloadData = await Monitor.preparePreloadData([ this ]);
+        const monitorJSON = await this.toJSON(false, preloadData);
+
         monitorJSON.fullName = getMonitorFullName(monitorJSON.path, monitorJSON.tags);
+        monitorJSON.placement = getMonitorPlacement(getAncestorsFromTree(preloadData.tree, this.id).reverse(), this.name);
 
         return monitorJSON;
+    }
+
+    /**
+     * A heartbeat as notification providers receive it: its JSON, plus the
+     * time in the server timezone, when the outage it is about began, and on
+     * recovery who had taken the incident. The heartbeat being notified is not
+     * stored yet.
+     * @param {Bean} bean Heartbeat being notified
+     * @param {?object} acknowledgement Acknowledgement of the outage, on recovery
+     * @returns {Promise<object>} Heartbeat details
+     */
+    async toNotificationHeartbeatJSON(bean, acknowledgement = null) {
+        const heartbeatJSON = bean.toJSON();
+
+        // Prevent if the msg is undefined, notifications such as Discord cannot send out.
+        if (!heartbeatJSON["msg"]) {
+            heartbeatJSON["msg"] = "N/A";
+        }
+
+        // Also provide the time in server timezone
+        heartbeatJSON["timezone"] = await UptimeKumaServer.getInstance().getTimezone();
+        heartbeatJSON["timezoneOffset"] = UptimeKumaServer.getInstance().getTimezoneOffset();
+        heartbeatJSON["localDateTime"] = dayjs.utc(heartbeatJSON["time"]).tz(heartbeatJSON["timezone"]).format(SQL_DATETIME_FORMAT);
+
+        // Start of the outage, UTC like the time: this very beat when the monitor
+        // goes down, else the beat that brought it down (reminder, recovery)
+        if (bean.status === DOWN && bean.important) {
+            heartbeatJSON["downSince"] = heartbeatJSON["time"];
+        } else {
+            heartbeatJSON["downSince"] = await R.getCell(`
+                SELECT time FROM heartbeat
+                WHERE monitor_id = ? AND important = 1 AND status = ? AND time < ?
+                ORDER BY time DESC
+            `, [ this.id, DOWN, bean.time ]) ?? null;
+        }
+
+        heartbeatJSON["acknowledgement"] = acknowledgement ? {
+            displayName: acknowledgement.display_name || acknowledgement.username || null,
+            createdDate: acknowledgement.created_date,
+        } : null;
+
+        return heartbeatJSON;
     }
 
     /**
@@ -1544,25 +1590,16 @@ class Monitor extends BeanModel {
                 text = "🔴 Down";
             }
 
-            // Read once for all the notifications: the providers never change it
+            // Read once for all the notifications: the providers never change them.
+            // On recovery, the acknowledgement is still there: it is closed afterwards.
             const monitorJSON = await monitor.toNotificationJSON();
+            const acknowledgement = bean.status === UP ? await Acknowledgement.getActive(monitor.id) : null;
+            const heartbeatJSON = await monitor.toNotificationHeartbeatJSON(bean, acknowledgement);
 
             let msg = `[${monitorJSON.fullName}] [${text}] ${bean.msg}`;
 
             for (let notification of notificationList) {
                 try {
-                    const heartbeatJSON = bean.toJSON();
-
-                    // Prevent if the msg is undefined, notifications such as Discord cannot send out.
-                    if (!heartbeatJSON["msg"]) {
-                        heartbeatJSON["msg"] = "N/A";
-                    }
-
-                    // Also provide the time in server timezone
-                    heartbeatJSON["timezone"] = await UptimeKumaServer.getInstance().getTimezone();
-                    heartbeatJSON["timezoneOffset"] = UptimeKumaServer.getInstance().getTimezoneOffset();
-                    heartbeatJSON["localDateTime"] = dayjs.utc(heartbeatJSON["time"]).tz(heartbeatJSON["timezone"]).format(SQL_DATETIME_FORMAT);
-
                     await Notification.send(JSON.parse(notification.config), msg, monitorJSON, heartbeatJSON);
                 } catch (e) {
                     log.error("monitor", "Cannot send notification to " + notification.name);

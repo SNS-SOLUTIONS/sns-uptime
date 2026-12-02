@@ -550,6 +550,8 @@
     "leave blank for default body": "leave blank for default body",
     "emailTemplateServiceName": "Service Name",
     "emailTemplateFullName": "Full name of the monitor: agency, client, folders, name and tags, e.g. MARSEILLE - CLIENT 1 - Siège (FTTH)",
+    "emailTemplatePlacement": "each part of the full name on its own, empty when there is none",
+    "smtpDefaultMail": "Without templates, the mail is laid out for you: status, agency, client, site, tags, address, start and length of the outage, message of the probe and a link to the monitor. Only fill in the fields below to replace it.",
     "emailTemplateHostnameOrURL": "Hostname or URL",
     "emailTemplateStatus": "Status",
     "emailTemplateMonitorJSON": "object describing the monitor",
