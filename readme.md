@@ -75,7 +75,9 @@ Concrètement :
 - une colonne **Acquitté** apparaît dans les statistiques rapides du tableau de bord. Une
   sonde acquittée sort du compteur « Down », qui ne montre donc plus que ce qui attend
   réellement quelqu'un ;
-- toute l'équipe voit **qui** a pris l'incident et **quand**, en direct.
+- toute l'équipe voit **qui** a pris l'incident et **quand**, en direct ;
+- `/metrics` l'indique aussi, avec le nom de la personne, pour Prometheus et la supervision
+  murale (voir [Métriques Prometheus](#métriques-prometheus)).
 
 L'identité vient du fournisseur d'identité : c'est le nom et l'adresse transmis par Authentik
 qui sont enregistrés. Ça fonctionne même en mode `shared`, où tout le monde partage le même
@@ -259,6 +261,54 @@ celles d'Uptime Kuma (`{{status}}`, `{{hostnameOrURL}}`, `{{msg}}`…) :
 
 Une partie absente donne une variable vide. Le bouton **Tester** les remplit avec `AGENCE`,
 `CLIENT`, `SITE` et `ÉTIQUETTE`, pour voir laquelle va où.
+
+## Métriques Prometheus
+
+`/metrics` publie l'état des sondes pour Prometheus et la supervision murale. SNS Uptime y
+ajoute de quoi ranger chaque sonde et savoir qui s'occupe d'une panne.
+
+### Où est rangée la sonde
+
+Chaque série porte, en plus des labels habituels (`monitor_name`, `monitor_type`,
+`monitor_url`…) :
+
+| Label | Contenu |
+| --- | --- |
+| `monitor_id` | identifiant de la sonde, celui de sa page `/dashboard/<id>` |
+| `monitor_agency` | son agence, vide hors agence |
+| `monitor_client` | son client : le premier dossier sous l'agence (le dossier à la racine hors agence) |
+| `monitor_path` | tous ses dossiers sous l'agence, séparés par `/` (un `/` dans un nom devient `\/`) |
+| `monitor_group` | le dossier qui la contient directement, vide quand c'est l'agence ou à la racine |
+
+Seules les sondes sont publiées, pas les dossiers ni les agences. Les étiquettes deviennent
+aussi des labels (« Agence Lyon » donne `Agence_Lyon`) ; une étiquette créée après le
+démarrage n'apparaît qu'au redémarrage suivant.
+
+### Qui est sur la panne
+
+`monitor_acknowledged` dit si l'incident d'une sonde est acquitté : `1` quand quelqu'un l'a
+pris, avec son nom dans `monitor_acknowledged_by` (le nom transmis par Authentik, à défaut son
+identifiant), `0` sinon, avec un nom vide.
+
+```
+monitor_acknowledged{monitor_id="12",monitor_name="SIEGE MRS",monitor_agency="MARSEILLE",monitor_client="CLIENT 1",…,monitor_acknowledged_by="Jean Dupont"} 1
+```
+
+- Chaque sonde a une seule série : elle passe à `1` à l'acquittement, et revient à `0` au
+  rétablissement ou quand la personne rend la main. Une sonde en pause sort de `/metrics`
+  comme pour ses autres métriques, et revient à `0` à la reprise : la pause lève
+  l'acquittement.
+- Elle porte les mêmes labels que `monitor_status`, plus `monitor_acknowledged_by`. Les autres
+  métriques ne bougent pas quand quelqu'un prend ou rend un incident : leurs courbes restent
+  d'un seul tenant.
+- Un acquittement en cours est retrouvé au redémarrage du serveur, et suit la sonde quand un
+  de ses dossiers est renommé ou déplacé.
+
+| Besoin | Requête |
+| --- | --- |
+| Pannes que personne n'a prises | `monitor_status == 0 unless on(monitor_id) monitor_acknowledged == 1` |
+| Qui est sur quoi | `monitor_acknowledged == 1` |
+| Pannes prises en charge, par agence | `sum by (monitor_agency) (monitor_acknowledged)` |
 
 ## Dossiers
 

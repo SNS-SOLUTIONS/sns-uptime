@@ -1,6 +1,7 @@
 const { R } = require("redbean-node");
 const dayjs = require("dayjs");
 const { log, DOWN, PENDING } = require("../src/util");
+const { UptimeKumaServer } = require("./uptime-kuma-server");
 const { setting } = require("./util-server");
 const { Notification } = require("./notification");
 
@@ -20,6 +21,28 @@ class Acknowledgement {
         return R.findOne("monitor_acknowledgement", " monitor_id = ? AND cleared_date IS NULL ", [
             monitorID,
         ]);
+    }
+
+    /**
+     * Name of the person who took an incident, as the team knows them
+     * @param {Bean} bean Acknowledgement
+     * @returns {string} Their display name, else their username, "" if neither is known
+     */
+    static getName(bean) {
+        return bean.display_name || bean.username || "";
+    }
+
+    /**
+     * Show on /metrics whether the running monitor is acknowledged, and by whom
+     * (see Prometheus.setAcknowledgement())
+     * @param {number} monitorID ID of the monitor
+     * @param {?Bean} bean Acknowledgement now covering it, null if none
+     * @returns {void}
+     */
+    static showInMetrics(monitorID, bean) {
+        const monitor = UptimeKumaServer.getInstance().monitorList[monitorID];
+
+        monitor?.getPrometheus?.()?.setAcknowledgement(bean ? Acknowledgement.getName(bean) : null);
     }
 
     /**
@@ -109,6 +132,7 @@ class Acknowledgement {
         bean.created_date = R.isoDateTime(dayjs.utc());
 
         await R.store(bean);
+        Acknowledgement.showInMetrics(monitorID, bean);
 
         log.info("acknowledgement", `Monitor #${monitorID} acknowledged by ${bean.display_name || "unknown"}`);
 
@@ -129,6 +153,7 @@ class Acknowledgement {
 
         bean.cleared_date = R.isoDateTime(dayjs.utc());
         await R.store(bean);
+        Acknowledgement.showInMetrics(monitorID, null);
 
         return bean;
     }

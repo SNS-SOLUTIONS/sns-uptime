@@ -365,7 +365,7 @@ class Monitor extends BeanModel {
         }
 
         heartbeatJSON["acknowledgement"] = acknowledgement ? {
-            displayName: acknowledgement.display_name || acknowledgement.username || null,
+            displayName: Acknowledgement.getName(acknowledgement) || null,
             createdDate: acknowledgement.created_date,
         } : null;
 
@@ -562,7 +562,13 @@ class Monitor extends BeanModel {
             // A folder (an agency included) is not a probe: it never notifies and stays out of the figures of
             // the dashboard, and likewise out of /metrics. The probes it holds carry its name in their labels.
             if (!this.isFolderOnly()) {
-                this.prometheus = await Prometheus.createAndInitMetrics(this);
+                const prometheus = await Prometheus.createAndInitMetrics(this);
+
+                // Whoever is on an incident of the monitor, also after a restart of the server
+                const acknowledgement = await Acknowledgement.getActive(this.id);
+                prometheus.setAcknowledgement(acknowledgement ? Acknowledgement.getName(acknowledgement) : null);
+
+                this.prometheus = prometheus;
             }
         } catch (e) {
             // Metrics must never keep a monitor from running

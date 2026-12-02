@@ -20,6 +20,12 @@ const commonLabels = [
 ];
 
 /**
+ * Label of monitor_acknowledged only, naming the person who took the incident: it changes with every
+ * acknowledgement, the series of the other metrics must not follow it.
+ */
+const ACKNOWLEDGED_BY_LABEL = "monitor_acknowledged_by";
+
+/**
  * Deepest nesting walked up when looking for the agency of a monitor. Far beyond any real tree: it only stops
  * a corrupted one, as does the check against cycles (the editor refuses them, a database edited by hand may
  * still hold one).
@@ -103,6 +109,12 @@ class Prometheus {
     static monitorStatus = null;
 
     /**
+     * Metric: monitor_acknowledged
+     * @type {PrometheusClient.Gauge<string> | null}
+     */
+    static monitorAcknowledged = null;
+
+    /**
      * All registered metric labels.
      * @type {string[] | null}
      */
@@ -123,6 +135,19 @@ class Prometheus {
     monitorLabelValues;
 
     /**
+     * Who took the incident of the monitor, as monitor_acknowledged shows it: null when nobody did, "" when
+     * the name is unknown.
+     * @type {?string}
+     */
+    acknowledgedBy = null;
+
+    /**
+     * Has the monitor left /metrics (stopped, or replaced by moveTo())? Nothing is written any more then.
+     * @type {boolean}
+     */
+    removed = false;
+
+    /**
      * Initialize metrics and get all label names the first time called.
      * Tags created afterwards only become labels after a restart.
      * @returns {Promise<void>}
@@ -132,7 +157,7 @@ class Prometheus {
             let tagNames = await R.getCol("SELECT name FROM tag");
             let tagLabels = tagNames
                 .map(toLabelName)
-                .filter(label => label !== "" && !commonLabels.includes(label));
+                .filter(label => label !== "" && !commonLabels.includes(label) && label !== ACKNOWLEDGED_BY_LABEL);
             // Two tags can give the same label once cleaned ("Agence Lyon", "Agence-Lyon"): keep it once.
             this.monitorLabelNames = [ ...new Set([ ...commonLabels, ...tagLabels ]) ];
         }
@@ -162,6 +187,14 @@ class Prometheus {
                 name: "monitor_status",
                 help: "Monitor Status (1 = UP, 0 = DOWN, 2 = PENDING, 3 = MAINTENANCE)",
                 labelNames: this.monitorLabelNames
+            });
+        }
+        if (!this.monitorAcknowledged) {
+            this.monitorAcknowledged = new PrometheusClient.Gauge({
+                name: "monitor_acknowledged",
+                help: "Is someone on the incident of the monitor? (1 = acknowledged, 0 = not acknowledged), " +
+                    `${ACKNOWLEDGED_BY_LABEL} names who took it`,
+                labelNames: [ ...this.monitorLabelNames, ACKNOWLEDGED_BY_LABEL ],
             });
         }
     }
@@ -279,6 +312,39 @@ class Prometheus {
     }
 
     /**
+     * Labels of the monitor on monitor_acknowledged: those of every metric, plus who took the incident
+     * @returns {object} Label values
+     */
+    acknowledgementLabelValues() {
+        return {
+            ...this.monitorLabelValues,
+            [ACKNOWLEDGED_BY_LABEL]: this.acknowledgedBy ?? "",
+        };
+    }
+
+    /**
+     * Show whether someone is on the incident of the monitor, and who: monitor_acknowledged is 1 with their
+     * name in monitor_acknowledged_by, or 0 with an empty name. The series of the previous person goes.
+     * @param {?string} acknowledgedBy Name of the person who took the incident, "" if unknown, null if nobody
+     * @returns {void}
+     */
+    setAcknowledgement(acknowledgedBy) {
+        // Stopped or replaced: its series are gone and must stay so
+        if (this.removed) {
+            return;
+        }
+
+        try {
+            Prometheus.monitorAcknowledged?.remove(this.acknowledgementLabelValues());
+            this.acknowledgedBy = acknowledgedBy;
+            Prometheus.monitorAcknowledged?.set(this.acknowledgementLabelValues(), acknowledgedBy === null ? 0 : 1);
+        } catch (e) {
+            log.error("prometheus", "Caught error");
+            log.error("prometheus", e);
+        }
+    }
+
+    /**
      * Update the metrics page
      * @param {object} heartbeat Heartbeat details
      * @param {object} tlsInfo TLS details
@@ -336,12 +402,14 @@ class Prometheus {
      * @returns {void}
      */
     remove() {
+        this.removed = true;
         Prometheus.lastValues.delete(labelKey(this.monitorLabelValues));
         try {
             Prometheus.monitorCertDaysRemaining?.remove(this.monitorLabelValues);
             Prometheus.monitorCertIsValid?.remove(this.monitorLabelValues);
             Prometheus.monitorResponseTime?.remove(this.monitorLabelValues);
             Prometheus.monitorStatus?.remove(this.monitorLabelValues);
+            Prometheus.monitorAcknowledged?.remove(this.acknowledgementLabelValues());
         } catch (e) {
             console.error(e);
         }
@@ -351,7 +419,7 @@ class Prometheus {
      * Hand the metrics of the monitor over to `next`, the same monitor under new label values (one of its
      * groups was renamed, moved or deleted): the old series go and the last values written are set again under
      * the new labels, in one go (no scrape in between), so that the monitor stays in /metrics until its next
-     * heartbeat. Old series first: the labels may well be the same.
+     * heartbeat. Old series first: the labels may well be the same. Whoever took the incident follows too.
      * @param {Prometheus} next Instance holding the new label values
      * @returns {Prometheus} `next`
      */
@@ -366,6 +434,7 @@ class Prometheus {
                 log.error("prometheus", e);
             }
         }
+        next.setAcknowledgement(this.acknowledgedBy);
         return next;
     }
 }
